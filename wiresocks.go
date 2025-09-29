@@ -242,6 +242,12 @@ func WithLogLevel(loglevel int) Option {
 	}
 }
 
+func WithLogLevelAndCallback(loglevel int, callback LogCallback) Option {
+	return func(s *WireSocks) {
+		s.logger = NewLoggerWithCallback(loglevel, callback)
+	}
+}
+
 func WithContext(ctx context.Context) Option {
 	return func(s *WireSocks) {
 		ctx, cancel := context.WithCancel(ctx)

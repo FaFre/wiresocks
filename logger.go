@@ -1,9 +1,14 @@
 package wiresocks
 
 import (
+	"fmt"
 	"log"
 	"os"
 )
+
+type LogCallback interface {
+	OnLog(level int, message string)
+}
 
 // A Logger provides logging for a Device.
 // The functions are Printf-style functions.
@@ -14,6 +19,7 @@ type Logger struct {
 	LogLevel int
 	Verbosef func(format string, args ...any)
 	Errorf   func(format string, args ...any)
+	callback LogCallback
 }
 
 // Log levels for use with NewLogger.
@@ -30,15 +36,29 @@ func DiscardLogf(format string, args ...any) {}
 // It logs at the specified log level and above.
 // It decorates log lines with the log level, date, time, and prepend.
 func NewLogger(level int) *Logger {
-	logger := &Logger{level, DiscardLogf, DiscardLogf}
-	logf := func(prefix string) func(string, ...any) {
-		return log.New(os.Stdout, prefix+": ", log.Ldate|log.Ltime).Printf
+	logger := &Logger{LogLevel: level, Verbosef: DiscardLogf, Errorf: DiscardLogf}
+	logf := func(prefix string, logLevel int) func(string, ...any) {
+		stdLogger := log.New(os.Stdout, prefix+": ", log.Ldate|log.Ltime)
+		return func(format string, args ...any) {
+			message := fmt.Sprintf(format, args...)
+			stdLogger.Print(message)
+			if logger.callback != nil {
+				logger.callback.OnLog(logLevel, message)
+			}
+		}
 	}
 	if level >= LogLevelVerbose {
-		logger.Verbosef = logf("DEBUG")
+		logger.Verbosef = logf("DEBUG", LogLevelVerbose)
 	}
 	if level >= LogLevelError {
-		logger.Errorf = logf("ERROR")
+		logger.Errorf = logf("ERROR", LogLevelError)
 	}
+	return logger
+}
+
+// NewLoggerWithCallback constructs a Logger with callback support
+func NewLoggerWithCallback(level int, callback LogCallback) *Logger {
+	logger := NewLogger(level)
+	logger.callback = callback
 	return logger
 }
